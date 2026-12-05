@@ -1,5 +1,6 @@
 "use server";
 
+import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { eq, and, sql } from "drizzle-orm";
@@ -101,21 +102,25 @@ export async function logoutAction() {
  * writes a rule so the same merchant is right next time. That second part is
  * the whole learning loop.
  */
-export async function recategorizeAction(formData: FormData) {
+export async function recategorizeAction(
+  _previous: { message?: string; error?: string },
+  formData: FormData,
+): Promise<{ message?: string; error?: string }> {
   await requireSession();
-
-  const id = String(formData.get("transactionId") ?? "");
-  const categoryId = String(formData.get("categoryId") ?? "");
-  if (!id || !categoryId) return;
-
-  await applyCorrection({
-    transactionId: id,
-    categoryId,
+  const parsed = z.object({ transactionId: z.uuid(), categoryId: z.uuid(), learn: z.boolean() }).safeParse({
+    transactionId: formData.get("transactionId"),
+    categoryId: formData.get("categoryId"),
     learn: formData.get("learn") === "on",
   });
-
-  revalidatePath("/transactions");
-  revalidatePath("/");
+  if (!parsed.success) return { error: "Choose a category and try again." };
+  try {
+    const result = await applyCorrection(parsed.data);
+    if (!result.ok) return { error: "This transaction or category no longer exists. Reload the page and try again." };
+    revalidatePath("/", "layout");
+    return { message: `Saved as ${result.categoryName}.` };
+  } catch {
+    return { error: "Could not finish saving. Please retry or reload to check the saved category." };
+  }
 }
 
 /**

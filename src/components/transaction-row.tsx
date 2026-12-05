@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { startTransition, useActionState, useEffect, useState } from "react";
 import { Money } from "./ui";
 import {
   recategorizeAction,
@@ -48,6 +48,15 @@ export function TransactionRow({
   splitSuggestion?: { categoryId: string; amountCents: number }[] | null;
 }) {
   const [open, setOpen] = useState(false);
+  const [categoryId, setCategoryId] = useState(txn.categoryId ?? "");
+  const [saveState, saveAction, saving] = useActionState(
+    recategorizeAction,
+    {},
+  );
+  const [edited, setEdited] = useState(false);
+  useEffect(() => {
+    setCategoryId(txn.categoryId ?? "");
+  }, [txn.categoryId]);
 
   const lowConfidence =
     txn.source !== "manual" &&
@@ -109,13 +118,25 @@ export function TransactionRow({
             <dd className="figure break-words text-xs">{txn.rawDescription}</dd>
             {txn.reason ? (
               <>
-                <dt className="text-[var(--color-ink-muted)]">Why this category</dt>
+                <dt className="text-[var(--color-ink-muted)]">
+                  Why this category
+                </dt>
                 <dd>{txn.reason}</dd>
               </>
             ) : null}
           </dl>
 
-          <form action={recategorizeAction} className="flex flex-wrap items-end gap-3">
+          <form
+            action={saveAction}
+            onSubmit={(event) => {
+              // Dispatch explicitly so React does not reset this persistent editor.
+              event.preventDefault();
+              const data = new FormData(event.currentTarget);
+              setEdited(false);
+              startTransition(() => saveAction(data));
+            }}
+            className="flex flex-wrap items-end gap-3"
+          >
             <input type="hidden" name="transactionId" value={txn.id} />
             <div className="min-w-48 flex-1">
               <label
@@ -127,7 +148,12 @@ export function TransactionRow({
               <select
                 id={`cat-${txn.id}`}
                 name="categoryId"
-                defaultValue={txn.categoryId ?? ""}
+                value={categoryId}
+                onChange={(event) => {
+                  setCategoryId(event.target.value);
+                  setEdited(true);
+                }}
+                disabled={saving}
                 className="field"
               >
                 {categories.map((c) => (
@@ -140,15 +166,25 @@ export function TransactionRow({
 
             <label className="flex items-center gap-2 pb-2 text-sm">
               <input type="checkbox" name="learn" defaultChecked />
-              <span>
-                Remember for {txn.merchant ?? "this merchant"}
-              </span>
+              <span>Remember for {txn.merchant ?? "this merchant"}</span>
             </label>
 
-            <button type="submit" className="btn btn-primary mb-0.5">
-              Save
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn btn-primary mb-0.5"
+            >
+              {saving ? "Saving…" : "Save"}
             </button>
           </form>
+          {!edited && (
+            <p
+              role={saveState.error ? "alert" : "status"}
+              className="mt-2 text-sm"
+            >
+              {saveState.error ?? saveState.message}
+            </p>
+          )}
 
           {/*
             A split replaces this row with siblings that sum to it, so the
