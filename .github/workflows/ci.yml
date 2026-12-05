@@ -157,3 +157,6 @@ jobs:
 
       - name: Expense approval and budget integration
         run: pnpm tsx test/integration/planning.ts
+
+      - name: Manual category persistence integration
+        run: pnpm tsx test/integration/category-save.ts
