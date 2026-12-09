@@ -160,3 +160,6 @@ jobs:
 
       - name: Manual category persistence integration
         run: pnpm tsx test/integration/category-save.ts
+
+      - name: Pending bank settlement integration
+        run: pnpm tsx test/integration/plaid-settlement.ts

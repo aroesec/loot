@@ -81,3 +81,20 @@ expenses or changing received income. Actuals on Overview remain ledger-based.
 Saves are month-effective and preserve later revisions. Existing weekly plans
 and automatic estimates retain their behavior until edited. Apply generated
 migration 0023 before deploying the code. Export format 9 includes the plan mode.
+
+## Pending charges settling at the bank
+
+Plaid's explicit `pending_transaction_id` connects a cleared charge to its
+pending version. Sync settles that row before processing removals, keeping the
+manual category, fund/transfer classification, and notes while updating the bank
+amount and posting date. If an earlier sync already imported both versions, the
+cleared row inherits the manual correction and the extra pending row is removed
+atomically. Conflicting manual categories, split rows, cross-account links, and
+statement overlaps stop reconciliation instead of guessing.
+
+`pnpm tsx --env-file=.env.local src/db/reconcile-plaid-pending.ts YYYY-MM`
+previews historical duplicates using the bank's explicit links. Add `--apply`
+to reconcile confirmed pairs. It never pairs by amount or merchant, imports new
+transactions, or advances bank sync cursors. Keep a JSON export before repair.
+The command reports before/after totals and checks raw spending against the
+ledger and budget calculations. A second run makes no further changes.
