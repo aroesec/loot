@@ -1052,5 +1052,6 @@ export const fundSchedules = pgTable("fund_schedules", {
   effectiveMonth: text("effective_month").notNull(),
   amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
   weekday: integer("weekday").notNull(),
+  mode: text("mode", { enum: ["weekly", "monthly", "automatic"] }).notNull().default("weekly"),
   enabled: boolean("enabled").notNull().default(true),
 }, (table) => [uniqueIndex("fund_schedules_fund_month_idx").on(table.fundId, table.effectiveMonth)]);

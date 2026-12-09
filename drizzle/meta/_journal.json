@@ -162,6 +162,13 @@
       "when": 1792970129856,
       "tag": "0022_spooky_warhawk",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796837662715,
+      "tag": "0023_flawless_boom_boom",
+      "breakpoints": true
     }
   ]
 }

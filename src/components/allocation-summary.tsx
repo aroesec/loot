@@ -31,12 +31,12 @@ export function AllocationSummary({
         <Stat
           label="Savings"
           value={formatCents(funds.savingsCents)}
-          detail="Net contributions plus remaining estimated transfers"
+          detail="Recorded transfers plus remaining budget allocation"
         />
         <Stat
           label="Investments"
           value={formatCents(funds.investmentCents)}
-          detail="Net contributions plus remaining estimated transfers"
+          detail="Recorded transfers plus remaining budget allocation"
         />
       </div>
       {funds.byFund.length > 0 && (
@@ -53,7 +53,21 @@ export function AllocationSummary({
                   {formatCents(fund.remainingCents)} still planned
                 </span>
               </div>
+              <p className="mt-1 text-xs text-[var(--color-ink-muted)]">
+                Budget source:{" "}
+                {fund.schedule?.enabled === false
+                  ? "Planned transfers off"
+                  : fund.schedule?.mode === "monthly"
+                    ? "Your monthly amount"
+                    : fund.schedule?.mode === "weekly"
+                      ? "Your weekly schedule"
+                      : "Past transfer history"}
+                {" · "}
+                {formatCents(fund.forecastCents)} allocated this month
+              </p>
               <FundScheduleForm
+                key={`${fund.id}-${month}`}
+                estimateCents={fund.estimateCents}
                 fundId={fund.id}
                 name={fund.name}
                 month={month}
@@ -83,11 +97,10 @@ export function AllocationSummary({
         </p>
       )}
       <p className="mt-3 text-xs text-[var(--color-ink-muted)]">
-        Saved weekly schedules take priority. Otherwise, fund estimates use the
-        last full month when contributions occurred in both previous months
-        within 50% of each other. Recorded transfers replace the estimate.
-        One-off or changed transfers and unbudgeted future purchases are not
-        predicted. This is a forecast, not cash currently available.
+        Each fund’s saved plan replaces its automatic estimate. Recorded
+        transfers always count, even with the plan switched off. The total is
+        deducted from projected income alongside expenses. This is a forecast,
+        not your bank balance.
       </p>
     </Card>
   );

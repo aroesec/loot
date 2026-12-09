@@ -114,18 +114,19 @@ export async function fundScheduleAction(
   const value = fundScheduleInput.safeParse({
     fundId: form.get("fundId"),
     effectiveMonth: form.get("month"),
-    amountCents: cents(form),
-    weekday: Number(form.get("weekday")),
+    amountCents: form.get("mode") === "automatic" ? 0 : cents(form),
+    weekday: Number(form.get("weekday") ?? 2),
+    mode: form.get("mode") ?? "weekly",
     enabled: form.get("enabled") === "on",
   });
   if (!value.success)
-    return { error: "Enter a positive weekly amount and choose a weekday." };
+    return { error: "Enter an amount of 0 or more and choose a valid plan." };
   try {
     const { saveFundSchedule } = await import("@/lib/planning");
     await saveFundSchedule(value.data);
     revalidatePath("/", "layout");
     return {
-      message: "Weekly schedule saved. Bank transfers are not changed.",
+      message: "Allocation saved. Your remaining budget has been updated.",
     };
   } catch (error) {
     return {

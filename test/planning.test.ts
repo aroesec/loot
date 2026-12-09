@@ -1,5 +1,8 @@
 import { calculateActuals } from "@/lib/planning/actuals-logic";
-import { weeklyFundForecast } from "@/lib/planning/fund-schedule";
+import {
+  plannedFundForecast,
+  weeklyFundForecast,
+} from "@/lib/planning/fund-schedule";
 import { describe, it, expect } from "vitest";
 import {
   fundForecast,
@@ -299,5 +302,59 @@ describe("monthly actuals", () => {
     expect(totals.leftCents).toBe(-20000);
     expect(totals.furtherSavingsCents).toBe(0);
     expect(calculateActuals([]).furtherSavingsCents).toBe(0);
+  });
+});
+
+describe("editable fund allocations", () => {
+  const base = {
+    month: "2026-12",
+    contributedCents: 30000,
+    withdrawnCents: 5000,
+    previousCents: 90000,
+    earlierCents: 90000,
+    rows: [],
+  };
+  const schedule = {
+    fundId: "test",
+    effectiveMonth: "2026-12",
+    amountCents: 80000,
+    weekday: 2,
+    enabled: true,
+    mode: "monthly" as const,
+  };
+  it("replaces historical estimates with the monthly target without adding recorded transfers twice", () => {
+    expect(plannedFundForecast({ ...base, schedule })).toMatchObject({
+      remainingCents: 50000,
+      forecastCents: 75000,
+    });
+    expect(
+      plannedFundForecast({ ...base, contributedCents: 100000, schedule }),
+    ).toMatchObject({ remainingCents: 0, forecastCents: 95000 });
+  });
+  it("keeps actual transfers when off or zero and restores history only when explicitly selected", () => {
+    expect(
+      plannedFundForecast({
+        ...base,
+        schedule: { ...schedule, enabled: false },
+      }).forecastCents,
+    ).toBe(25000);
+    expect(
+      plannedFundForecast({
+        ...base,
+        schedule: { ...schedule, amountCents: 0 },
+      }).forecastCents,
+    ).toBe(25000);
+    expect(
+      plannedFundForecast({
+        ...base,
+        schedule: { ...schedule, mode: "automatic" },
+      }).forecastCents,
+    ).toBe(85000);
+    expect(
+      plannedFundForecast({
+        ...base,
+        schedule: { ...schedule, mode: "automatic", enabled: false },
+      }).forecastCents,
+    ).toBe(25000);
   });
 });

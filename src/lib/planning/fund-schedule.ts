@@ -1,12 +1,14 @@
 import { z } from "zod";
 import { incomeMonth } from "@/lib/income/logic";
+import { fundForecast } from "./logic";
 import { monthBounds } from "@/lib/dates";
 export const fundScheduleInput = z.object({
   fundId: z.uuid(),
   effectiveMonth: incomeMonth,
-  amountCents: z.number().int().positive().max(100_000_000),
+  amountCents: z.number().int().nonnegative().max(100_000_000),
   weekday: z.number().int().min(0).max(6),
   enabled: z.boolean(),
+  mode: z.enum(["weekly", "monthly", "automatic"]).default("weekly"),
 });
 export type FundSchedule = z.infer<typeof fundScheduleInput>;
 export function weeklyFundForecast({
@@ -17,7 +19,7 @@ export function weeklyFundForecast({
   rows,
 }: {
   month: string;
-  schedule: FundSchedule;
+  schedule: Omit<FundSchedule, "mode">;
   contributedCents: number;
   withdrawnCents: number;
   rows: { id: string; amountCents: number; postedOn: string }[];
@@ -64,5 +66,31 @@ export function weeklyFundForecast({
     remainingCents,
     recordedCents: contributedCents - withdrawnCents,
     forecastCents: contributedCents - withdrawnCents + remainingCents,
+  };
+}
+
+/** Actual transfers always count; a monthly target reserves only its unfilled portion. */
+export function plannedFundForecast(input: {
+  month: string;
+  schedule: FundSchedule | null;
+  contributedCents: number;
+  withdrawnCents: number;
+  previousCents: number;
+  earlierCents: number;
+  rows: { id: string; amountCents: number; postedOn: string }[];
+}) {
+  const { schedule, contributedCents, withdrawnCents } = input;
+  if (!schedule || (schedule.enabled && schedule.mode === "automatic"))
+    return fundForecast(input);
+  if (schedule.enabled && schedule.mode === "weekly")
+    return weeklyFundForecast({ ...input, schedule });
+  const recurringCents = schedule.enabled ? schedule.amountCents : 0;
+  const remainingCents = Math.max(0, recurringCents - contributedCents);
+  const recordedCents = contributedCents - withdrawnCents;
+  return {
+    recurringCents,
+    remainingCents,
+    recordedCents,
+    forecastCents: recordedCents + remainingCents,
   };
 }

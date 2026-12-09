@@ -64,3 +64,20 @@ Overview shows a compact Month-end summary only for completed months. It uses on
 The current-month Overview also shows cleared income received and separate net savings/investment contributions. Its income-stream panel displays the full configured salary plan, independent of received business payments or refunds, and per-stream receipt progress. An expandable deposit list uses the exact same cleared, positive, non-transfer rows as the received-income total, so its footer reconciles without estimates. Savings and investment figures are monthly contributions, not holdings balances; no untracked payroll savings are added.
 
 Overview places Total money out beside Expenses to date: recorded expenses plus gross funding-side savings and investment contributions, including pending records. Fund withdrawals do not reduce this outflow total, receiving-side transfers are excluded, and it is not labeled as a checking balance. Approved recurring bills not yet recorded appear in a separate card beneath the two totals, with each bill and its outstanding estimate listed.
+
+
+## Editable savings and investment allocations
+
+Each fund on Budgets exposes its source and an editable plan: a monthly target,
+a weekly schedule, or an estimate from past transfers. The inclusion switch
+controls future planned transfers only. Recorded net transfers always count,
+including when the plan is off or set to zero. Monthly targets reserve only
+`max(0, target - gross contributions)` in addition to recorded net transfers;
+withdrawals reduce the allocation but do not recreate a contribution obligation.
+The plan replaces, rather than adds to, historical estimates. Savings and
+investments reduce Left after the plan alongside expenses, without becoming
+expenses or changing received income. Actuals on Overview remain ledger-based.
+
+Saves are month-effective and preserve later revisions. Existing weekly plans
+and automatic estimates retain their behavior until edited. Apply generated
+migration 0023 before deploying the code. Export format 9 includes the plan mode.

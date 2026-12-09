@@ -204,6 +204,31 @@ async function run() {
   });
   assert.equal((await allocationPlanning("2026-10")).remainingCents, 20000);
   assert.equal((await allocationPlanning("2026-11")).remainingCents, 0);
+  await saveFundSchedule({ ...weekly, mode: "monthly", amountCents: 200000 });
+  assert.equal((await allocationPlanning("2026-10")).forecastCents, 200000);
+  assert.equal((await allocationPlanning("2026-10")).remainingCents, 40000);
+  assert.equal(
+    (await allocationPlanning("2026-11")).remainingCents,
+    0,
+    "later revision stays paused",
+  );
+  await saveFundSchedule({
+    ...weekly,
+    mode: "monthly",
+    amountCents: 200000,
+    enabled: false,
+  });
+  assert.equal(
+    (await allocationPlanning("2026-10")).forecastCents,
+    160000,
+    "turning off preserves actual transfers",
+  );
+  await saveFundSchedule({ ...weekly, mode: "monthly", amountCents: 0 });
+  assert.equal(
+    (await allocationPlanning("2026-10")).remainingCents,
+    0,
+    "zero does not revive history",
+  );
   console.log(
     "PASS: approval required, retries, bill-budget overlap, out-of-order month edits, clearing budgets, recorded bill replacement, historical approvals, invalid categories.",
   );

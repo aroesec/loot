@@ -1,6 +1,6 @@
 import {
   fundScheduleInput,
-  weeklyFundForecast,
+  plannedFundForecast,
   type FundSchedule,
 } from "./fund-schedule";
 import { and, asc, eq, gte, isNull, lt, lte, sql } from "drizzle-orm";
@@ -280,7 +280,6 @@ export async function populateRecurringBudgets(month: string) {
 export async function allocationPlanning(month: string) {
   incomeMonth.parse(month);
   const { fundSummary } = await import("@/lib/funds");
-  const { fundForecast } = await import("./logic");
   const [current, previous, earlier] = await Promise.all([
     fundSummary(month),
     fundSummary(shiftMonth(month, -1)),
@@ -317,25 +316,35 @@ export async function allocationPlanning(month: string) {
     );
   const byFund = current.byFund.map((fund) => {
     const schedule = active.get(fund.id);
-    const forecast = schedule
-      ? weeklyFundForecast({
-          month,
-          schedule,
-          contributedCents: fund.contributedCents,
-          withdrawnCents: fund.withdrawnCents,
-          rows: movements.filter((row) => row.fundId === fund.id),
-        })
-      : fundForecast({
-          contributedCents: fund.contributedCents,
-          withdrawnCents: fund.withdrawnCents,
-          previousCents:
-            previous.byFund.find((row) => row.id === fund.id)
-              ?.contributedCents ?? 0,
-          earlierCents:
-            earlier.byFund.find((row) => row.id === fund.id)
-              ?.contributedCents ?? 0,
-        });
-    return { ...fund, ...forecast, schedule: schedule ?? null };
+    const history = {
+      previousCents:
+        previous.byFund.find((row) => row.id === fund.id)?.contributedCents ??
+        0,
+      earlierCents:
+        earlier.byFund.find((row) => row.id === fund.id)?.contributedCents ?? 0,
+    };
+    const forecast = plannedFundForecast({
+      month,
+      schedule: schedule ?? null,
+      contributedCents: fund.contributedCents,
+      withdrawnCents: fund.withdrawnCents,
+      ...history,
+      rows: movements.filter((row) => row.fundId === fund.id),
+    });
+    const estimate = plannedFundForecast({
+      month,
+      schedule: null,
+      contributedCents: 0,
+      withdrawnCents: 0,
+      ...history,
+      rows: [],
+    });
+    return {
+      ...fund,
+      ...forecast,
+      estimateCents: estimate.recurringCents,
+      schedule: schedule ?? null,
+    };
   });
   return {
     byFund,
@@ -351,7 +360,9 @@ export async function allocationPlanning(month: string) {
   };
 }
 
-export async function saveFundSchedule(input: FundSchedule) {
+export async function saveFundSchedule(
+  input: Omit<FundSchedule, "mode"> & { mode?: FundSchedule["mode"] },
+) {
   const value = fundScheduleInput.parse(input);
   if ((await ledgerMode()) !== "personal")
     throw new PlanningError("Fund schedules are available in personal mode.");
