@@ -1,0 +1,1 @@
+ALTER TABLE "fund_schedules" ADD COLUMN "mode" text DEFAULT 'weekly' NOT NULL;

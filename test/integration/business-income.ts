@@ -3,11 +3,14 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { accounts, transactions, funds } from "@/db/schema";
+import { accounts, transactions, funds, incomePlans } from "@/db/schema";
 import { classifyTransactions } from "@/lib/classify";
 import { saveFund, fundSummary } from "@/lib/funds";
 import { monthSummary } from "@/lib/ledger";
-import { recentPaychecks } from "@/lib/income";
+import { invalidateRuleCache } from "@/lib/classify/rules";
+import { assignTransaction } from "@/lib/classify/assign";
+import { applyCorrection } from "@/lib/classify/correct";
+import { saveIncomePlan, incomeProjection, recentPaychecks } from "@/lib/income";
 if (!["localhost", "127.0.0.1"].includes(new URL(process.env.DATABASE_URL ?? "http://invalid").hostname)) throw new Error("Use a disposable local database.");
 const checking = randomUUID(), savings = randomUUID();
 async function run() {
@@ -24,10 +27,33 @@ async function run() {
   assert.equal(summary.spendCents,0);
   assert.equal((await fundSummary("2097-01")).savingsCents,125000);
   assert.ok((await recentPaychecks()).some(row=>row.id===rows[0]?.id),"business income can be selected in income settings");
+  const sourceId = randomUUID();
+  await saveIncomePlan({ sourceId, accountId: checking, name: "Example client", pattern: "Unmatched client name", effectiveMonth: "2097-01", amountCents: 250000, paymentsPerMonth: 1, receiptMode: "monthly", enabled: true });
+  assert.ok(rows[0] && rows[1]);
+  invalidateRuleCache(); // A cold server must not request a second connection inside a transaction.
+  await assignTransaction({ transactionId: rows[0].id, kind: "income", id: sourceId });
+  const [fund] = await db.select().from(funds).where(eq(funds.fundingAccountId, checking));
+  assert.ok(fund);
+  await assignTransaction({ transactionId: rows[1].id, kind: "fund", id: fund.id });
+  await classifyTransactions(rows.map(row => row.id), { useLlm: false });
+  const projected = await incomeProjection("2097-01");
+  assert.equal(projected.sources[0]?.receivedCents, 125000);
+  assert.equal(projected.remainingCents, 125000);
+  assert.equal(projected.projectedIncomeCents, 250000);
+  assert.equal((await monthSummary("2097-01")).spendCents, 0);
+  assert.equal((await fundSummary("2097-01")).savingsCents, 125000);
+  await assert.rejects(assignTransaction({ transactionId: rows[1].id, kind: "income", id: sourceId }));
+  await assert.rejects(assignTransaction({ transactionId: rows[2]!.id, kind: "fund", id: fund.id }));
+  const [assigned] = await db.select().from(transactions).where(eq(transactions.id, rows[0].id));
+  assert.ok(assigned?.categoryId);
+  await applyCorrection({ transactionId: assigned.id, categoryId: assigned.categoryId, learn: false });
+  assert.equal((await incomeProjection("2097-01")).sources[0]?.receivedCents, 0);
+  await db.delete(incomePlans).where(eq(incomePlans.sourceId, sourceId));
   console.log("PASS: business income counted once, savings excluded from spending, paired destination excluded, business source available in settings.");
 }
 run().finally(async()=>{
   await db.delete(transactions).where(inArray(transactions.accountId,[checking,savings]));
   await db.delete(funds).where(eq(funds.fundingAccountId,checking));
+  await db.delete(incomePlans).where(eq(incomePlans.accountId,checking));
   await db.delete(accounts).where(inArray(accounts.id,[checking,savings]));
 }).then(()=>process.exit(0)).catch(error=>{console.error(error);process.exit(1);});

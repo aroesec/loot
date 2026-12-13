@@ -60,6 +60,7 @@ export async function applyCorrection(input: {
     .set({
       categoryId: input.categoryId,
       fundId: row.categoryId === input.categoryId ? row.fundId : null,
+      incomeSourceId: null,
       isTransfer,
       classificationSource: "manual",
       classificationConfidence: 1,

@@ -8,7 +8,7 @@ export async function saveIncomeAction(_previous: IncomeState, form: FormData): 
   if (!(await isAuthenticated())) return { error: "Your session expired. Sign in again." };
   const amount = String(form.get("amount") ?? "");
   if (!/^\d+(\.\d{1,2})?$/.test(amount)) return { error: "Enter a paycheck amount with up to two decimal places." };
-  const parsed = incomePlanInput.safeParse({ sourceId: form.get("sourceId"), name: form.get("name"), accountId: form.get("accountId"), pattern: form.get("pattern"), effectiveMonth: form.get("effectiveMonth"), amountCents: Math.round(Number(amount) * 100), paymentsPerMonth: Number(form.get("paymentsPerMonth")), enabled: form.get("enabled") === "on" });
+  const parsed = incomePlanInput.safeParse({ receiptMode: form.get("receiptMode") ?? "payments", sourceId: form.get("sourceId"), name: form.get("name"), accountId: form.get("accountId"), pattern: form.get("pattern"), effectiveMonth: form.get("effectiveMonth"), amountCents: Math.round(Number(amount) * 100), paymentsPerMonth: Number(form.get("paymentsPerMonth")), enabled: form.get("enabled") === "on" });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the income details." };
   try {
     await saveIncomePlan(parsed.data);

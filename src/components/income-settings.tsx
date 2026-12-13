@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { saveIncomeAction } from "@/app/settings/income-actions";
 import type { IncomePlan } from "@/lib/income/logic";
 import { formatCents } from "@/lib/money";
@@ -17,7 +17,7 @@ function IncomeForm({ plan, accounts, month }: { plan: IncomePlan; accounts: Acc
   }, [dirty]);
   const feedback = useRef<HTMLParagraphElement>(null);
   useEffect(() => { if (state.error) feedback.current?.focus(); else if (state.message) setDirty(false); }, [state]);
-  return <form action={action} onChange={() => setDirty(true)} className="mt-4 space-y-4 border-t border-[var(--color-border)] pt-4">
+  return <form action={action} onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget); startTransition(() => action(data)); }} onChange={() => setDirty(true)} className="mt-4 space-y-4 border-t border-[var(--color-border)] pt-4">
     <input type="hidden" name="sourceId" value={plan.sourceId} />
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <label className="text-sm">Income source<input className="field mt-1 w-full" name="name" required maxLength={80} defaultValue={plan.name} autoComplete="off" /></label>
@@ -25,9 +25,10 @@ function IncomeForm({ plan, accounts, month }: { plan: IncomePlan; accounts: Acc
       <label className="text-sm">Take-home per payment ($)<input className="field mt-1 w-full" name="amount" inputMode="decimal" required pattern="[0-9]+(\.[0-9]{1,2})?" defaultValue={(plan.amountCents / 100).toFixed(2)} autoComplete="off" /></label>
       <label className="text-sm">Payments each month<input className="field mt-1 w-full" name="paymentsPerMonth" type="number" min={1} max={12} step={1} required defaultValue={plan.paymentsPerMonth} /></label>
       <label className="text-sm">Apply from month<input className="field mt-1 w-full" name="effectiveMonth" type="month" required defaultValue={month} /></label>
+      <label className="text-sm">Track receipts by<select className="field mt-1 w-full" name="receiptMode" defaultValue={plan.receiptMode ?? "payments"}><option value="payments">Number of paychecks</option><option value="monthly">Monthly total (allows partial deposits)</option></select></label>
       <label className="text-sm">Deposit description contains<input className="field mt-1 w-full" name="pattern" required minLength={4} maxLength={200} defaultValue={plan.pattern} autoComplete="off" /></label>
     </div>
-    <p className="text-xs text-[var(--color-ink-muted)]">Use a distinctive income description. Only cleared deposits into this account mark a payment received. Changes apply from the selected month onward.</p>
+    <p className="text-xs text-[var(--color-ink-muted)]">Use a stable employer or business name, without transaction reference numbers. Monthly total subtracts each cleared deposit from the planned amount; paycheck mode counts payments. Only cleared deposits into this account mark a payment received. Changes apply from the selected month onward.</p>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" defaultChecked={plan.enabled} />Include in monthly plan</label>
       <button className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Save income source"}</button>
