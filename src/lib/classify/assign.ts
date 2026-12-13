@@ -16,6 +16,7 @@ export async function assignTransaction(input: z.infer<typeof assignmentInput>) 
   if (await ledgerMode() !== "personal") throw new AssignmentError("Income sources and funds are available in personal mode.");
   const rules = await loadRules();
   return db.transaction(async (tx) => {
+    await tx.execute(sql`set local lock_timeout = '10s'`);
     await tx.execute(sql`select pg_advisory_xact_lock(${71_839_211})`);
     const [row] = await tx.select().from(transactions).where(eq(transactions.id, assignment.transactionId)).for("update");
     if (!row) throw new AssignmentError("This transaction no longer exists. Reload the page.");
