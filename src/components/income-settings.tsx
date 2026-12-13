@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { saveIncomeAction } from "@/app/settings/income-actions";
 import type { IncomePlan } from "@/lib/income/logic";
 import { formatCents } from "@/lib/money";
@@ -17,7 +17,7 @@ function IncomeForm({ plan, accounts, month }: { plan: IncomePlan; accounts: Acc
   }, [dirty]);
   const feedback = useRef<HTMLParagraphElement>(null);
   useEffect(() => { if (state.error) feedback.current?.focus(); else if (state.message) setDirty(false); }, [state]);
-  return <form action={action} onChange={() => setDirty(true)} className="mt-4 space-y-4 border-t border-[var(--color-border)] pt-4">
+  return <form action={action} onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget); startTransition(() => action(data)); }} onChange={() => setDirty(true)} className="mt-4 space-y-4 border-t border-[var(--color-border)] pt-4">
     <input type="hidden" name="sourceId" value={plan.sourceId} />
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <label className="text-sm">Income source<input className="field mt-1 w-full" name="name" required maxLength={80} defaultValue={plan.name} autoComplete="off" /></label>

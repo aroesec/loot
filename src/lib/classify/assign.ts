@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { categories, funds, incomePlans, transactions } from "@/db/schema";
 import { activeIncomePlans } from "@/lib/income/logic";
 import { refreshFundClassificationsInTransaction } from "@/lib/funds";
+import { loadRules } from "@/lib/classify/rules";
 import { ledgerMode } from "@/lib/mode";
 
 export class AssignmentError extends Error {}
@@ -13,6 +14,7 @@ const assignmentInput = z.object({ transactionId: z.uuid(), kind: z.enum(["fund"
 export async function assignTransaction(input: z.infer<typeof assignmentInput>) {
   const assignment = assignmentInput.parse(input);
   if (await ledgerMode() !== "personal") throw new AssignmentError("Income sources and funds are available in personal mode.");
+  const rules = await loadRules();
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(${71_839_211})`);
     const [row] = await tx.select().from(transactions).where(eq(transactions.id, assignment.transactionId)).for("update");
@@ -44,7 +46,7 @@ export async function assignTransaction(input: z.infer<typeof assignmentInput>) 
       classificationSource: "manual", classificationConfidence: 1,
       classificationReason: `Assigned by you to ${name}`, matchedRuleId: null, updatedAt: new Date(),
     }).where(eq(transactions.id, row.id));
-    await refreshFundClassificationsInTransaction(tx);
+    await refreshFundClassificationsInTransaction(tx, rules);
     return name;
   });
 }

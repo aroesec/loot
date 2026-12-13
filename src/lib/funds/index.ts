@@ -73,9 +73,9 @@ async function refresh(tx: Tx, rules: Awaited<ReturnType<typeof loadRules>>, exc
   return changed;
 }
 
-export async function refreshFundClassificationsInTransaction(tx: Tx) {
+export async function refreshFundClassificationsInTransaction(tx: Tx, rules: Awaited<ReturnType<typeof loadRules>>) {
   await tx.execute(sql`select pg_advisory_xact_lock(164001)`);
-  return refresh(tx, await loadRules());
+  return refresh(tx, rules);
 }
 
 export async function refreshFundClassifications() {

@@ -7,6 +7,7 @@ import { accounts, transactions, funds, incomePlans } from "@/db/schema";
 import { classifyTransactions } from "@/lib/classify";
 import { saveFund, fundSummary } from "@/lib/funds";
 import { monthSummary } from "@/lib/ledger";
+import { invalidateRuleCache } from "@/lib/classify/rules";
 import { assignTransaction } from "@/lib/classify/assign";
 import { applyCorrection } from "@/lib/classify/correct";
 import { saveIncomePlan, incomeProjection, recentPaychecks } from "@/lib/income";
@@ -29,6 +30,7 @@ async function run() {
   const sourceId = randomUUID();
   await saveIncomePlan({ sourceId, accountId: checking, name: "Example client", pattern: "Unmatched client name", effectiveMonth: "2097-01", amountCents: 250000, paymentsPerMonth: 1, receiptMode: "monthly", enabled: true });
   assert.ok(rows[0] && rows[1]);
+  invalidateRuleCache(); // A cold server must not request a second connection inside a transaction.
   await assignTransaction({ transactionId: rows[0].id, kind: "income", id: sourceId });
   const [fund] = await db.select().from(funds).where(eq(funds.fundingAccountId, checking));
   assert.ok(fund);
