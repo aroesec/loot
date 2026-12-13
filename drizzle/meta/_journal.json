@@ -169,6 +169,13 @@
       "when": 1796837662715,
       "tag": "0023_flawless_boom_boom",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797178682792,
+      "tag": "0024_steep_tyger_tiger",
+      "breakpoints": true
     }
   ]
 }

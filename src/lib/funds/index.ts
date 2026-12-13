@@ -16,7 +16,6 @@ async function refresh(tx: Tx, rules: Awaited<ReturnType<typeof loadRules>>, exc
   const configured = (await tx.select().from(funds)).filter((f) => f.id !== excludedId);
   const accountIds = [...new Set(configured.flatMap((f) => [f.fundingAccountId, ...(f.destinationAccountId ? [f.destinationAccountId] : [])]))];
   const rows = await tx.select().from(transactions).where(and(
-    ne(transactions.classificationSource, "manual"),
     or(isNotNull(transactions.fundId), accountIds.length ? inArray(transactions.accountId, accountIds) : sql`false`),
   )).limit(20001);
   if (rows.length > 20000) throw new FundError("This account has too much history to update in one request. Contact the app operator.");
@@ -32,7 +31,7 @@ async function refresh(tx: Tx, rules: Awaited<ReturnType<typeof loadRules>>, exc
     categoryIds.set(CATEGORY[kind], category!.id);
   }
   const matches = new Map(rows.flatMap((r) => {
-    const f = matchFund(r, configured); return f ? [[r.id, f] as const] : [];
+    const f = r.classificationSource === "manual" ? (r.isTransfer ? configured.find((fund) => fund.id === r.fundId) : undefined) : matchFund(r, configured); return f ? [[r.id, f] as const] : [];
   }));
   const projected = rows.map((r) => ({ ...r, fundId: matches.get(r.id)?.id ?? null }));
   for (const pair of pairFundTransfers(projected, configured)) {
@@ -44,6 +43,7 @@ async function refresh(tx: Tx, rules: Awaited<ReturnType<typeof loadRules>>, exc
   // for every contribution. Manual decisions are protected at write time too.
   const groups = new Map<string, { ids: string[]; fields: Partial<typeof transactions.$inferInsert> }>();
   for (const row of rows) {
+    if (row.classificationSource === "manual") continue;
     const fund = matches.get(row.id);
     let fields: Partial<typeof transactions.$inferInsert>;
     if (fund) {
@@ -71,6 +71,11 @@ async function refresh(tx: Tx, rules: Awaited<ReturnType<typeof loadRules>>, exc
     }
   }
   return changed;
+}
+
+export async function refreshFundClassificationsInTransaction(tx: Tx) {
+  await tx.execute(sql`select pg_advisory_xact_lock(164001)`);
+  return refresh(tx, await loadRules());
 }
 
 export async function refreshFundClassifications() {

@@ -39,3 +39,18 @@ is counted once. Outgoing BILL payments do not use the incoming-income rule.
 Income settings can select deposits from any income category; only add a monthly
 expectation when the payment frequency is known. Irregular business receipts
 already count toward received income without an expected-payment plan.
+
+### Manual assignments and partial receipts
+
+Expand a transaction and choose an income source or fund from the category
+selector. These choices affect only that transaction and survive rule reapplication
+and bank settlement. A source must be active for the transaction month and use the
+same deposit account. Debits cannot be assigned as income. Choosing an ordinary
+category removes the explicit income-source assignment.
+
+Income plans can track paycheck counts (the default) or a monthly total. Monthly
+totals subtract cleared matching deposits, including partial receipts, from the
+planned amount, never below zero. Pending deposits do not count as received.
+Use stable business names in matching descriptions, not changing bank references.
+Fund assignments remain transfers, excluded from income and expense totals, and
+contribute to the configured savings/investment fund. They do not move actual money.

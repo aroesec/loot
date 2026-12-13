@@ -45,6 +45,8 @@ export async function splitTransaction(
 
   if (!original) return { ok: false, message: "That transaction no longer exists." };
 
+  if (original.incomeSourceId) return { ok: false, message: "Remove the income-source assignment before splitting this deposit, then assign each part separately." };
+
   if (original.splitGroupId) {
     return {
       ok: false,

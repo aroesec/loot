@@ -63,13 +63,13 @@ export function IncomeSummary({
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="font-medium break-words">{source.name}</h3>
               <span className="figure text-sm">
-                {source.receivedCount} of {source.paymentsPerMonth} received
+                {source.receiptMode === "monthly" ? `${formatCents(source.receivedCents)} of ${formatCents(source.plannedCents)} received` : `${source.receivedCount} of ${source.paymentsPerMonth} received`}
               </span>
             </div>
             <progress
               className="mt-2 h-2 w-full accent-[var(--color-accent)]"
-              max={source.paymentsPerMonth}
-              value={source.receivedCount}
+              max={source.receiptMode === "monthly" ? source.plannedCents : source.paymentsPerMonth}
+              value={source.receiptMode === "monthly" ? Math.min(source.receivedCents, source.plannedCents) : source.receivedCount}
               aria-label={`${source.name} payments received`}
             />
             <p className="mt-2 text-sm text-[var(--color-ink-muted)]">

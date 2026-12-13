@@ -56,3 +56,21 @@ describe("monthly income plan", () => {
     expect(incomePlanInput.safeParse({ ...plan, amountCents: 0, paymentsPerMonth: 500 }).success).toBe(false);
   });
 });
+
+it("tracks partial monthly receipts without counting pending money or keeping a received target expected", () => {
+  const monthly = { ...plan, receiptMode: "monthly" as const, paymentsPerMonth: 1, amountCents: 500000 };
+  const first = { ...payment, amountCents: 200000 };
+  const rest = { ...payment, id: "rest", amountCents: 300000, status: "pending" };
+  const result = projectIncome({ month: "2026-01", plans: [monthly], transactions: [first, rest], receivedIncomeCents: 200000 });
+  expect(result.remainingCents).toBe(300000);
+  expect(result.projectedIncomeCents).toBe(500000);
+  expect(projectIncome({ month: "2026-01", plans: [monthly], transactions: [first, { ...rest, status: "cleared" }], receivedIncomeCents: 500000 }).remainingCents).toBe(0);
+});
+it("uses explicit source assignments over descriptions while retaining account and cleared checks", () => {
+  const second = { ...plan, sourceId: "second", pattern: "different employer" };
+  const assigned = { ...payment, incomeSourceId: second.sourceId };
+  const result = projectIncome({ month: "2026-01", plans: [plan, second], transactions: [assigned], receivedIncomeCents: 300000 });
+  expect(result.sources.map(s => s.receivedCount)).toEqual([0, 1]);
+  const invalid = { ...assigned, accountId: "other-account" };
+  expect(projectIncome({ month: "2026-01", plans: [second], transactions: [invalid], receivedIncomeCents: 300000 }).sources[0]?.receivedCount).toBe(0);
+});

@@ -44,12 +44,12 @@ export function IncomeOverview({
           </Link>
         </div>
         <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="text-sm">Expected salary income</span>
+          <span className="text-sm">Planned income</span>
           <strong className="figure text-2xl">
             {formatCents(income.plannedIncomeCents)}
           </strong>
           <span className="text-xs text-[var(--color-ink-muted)]">
-            Full month · configured salaries only
+            Full month · configured income sources
           </span>
         </div>
         <ul className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -61,7 +61,7 @@ export function IncomeOverview({
               <div className="flex flex-wrap justify-between gap-2 text-sm">
                 <h3 className="font-medium break-words">{source.name}</h3>
                 <span>
-                  {source.receivedCount} of {source.paymentsPerMonth} received
+                  {source.receiptMode === "monthly" ? `${formatCents(source.receivedCents)} of ${formatCents(source.plannedCents)}` : `${source.receivedCount} of ${source.paymentsPerMonth} received`}
                 </span>
               </div>
               <p className="mt-2 text-sm figure">
@@ -76,7 +76,7 @@ export function IncomeOverview({
           ))}
         </ul>
         {income.sources.length === 0 && (
-          <p className="mt-3 text-sm">No salaries configured for this month.</p>
+          <p className="mt-3 text-sm">No income sources configured for this month.</p>
         )}
         {income.ambiguousCount > 0 && (
           <p role="alert" className="mt-3 text-sm text-warning">
@@ -90,8 +90,7 @@ export function IncomeOverview({
           </summary>
           <p className="mt-2 text-xs text-[var(--color-ink-muted)]">
             Every cleared incoming credit below adds to the received total.
-            Business payments and refunds count here, but do not increase
-            expected salary income.
+            Matching deposits reduce what is still expected from each income source. Pending deposits are excluded until they clear.
           </p>
           <ul className="mt-3 divide-y divide-[var(--color-border)]">
             {income.receipts.map((receipt) => (

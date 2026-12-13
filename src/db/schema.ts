@@ -558,6 +558,7 @@ export const transactions = pgTable(
       onDelete: "set null",
     }),
     fundId: uuid("fund_id").references(() => funds.id, { onDelete: "set null" }),
+    incomeSourceId: uuid("income_source_id"),
     statementId: uuid("statement_id").references(() => statements.id, {
       onDelete: "set null",
     }),
@@ -1027,6 +1028,7 @@ export const incomePlans = pgTable("income_plans", {
   effectiveMonth: text("effective_month").notNull(),
   amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
   paymentsPerMonth: integer("payments_per_month").notNull().default(2),
+  receiptMode: text("receipt_mode", { enum: ["payments", "monthly"] }).notNull().default("payments"),
   enabled: boolean("enabled").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("income_plans_source_month_key").on(t.sourceId, t.effectiveMonth)]);

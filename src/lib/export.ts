@@ -192,7 +192,7 @@ export async function exportBundle(): Promise<ExportBundle> {
     // 2 added `people`, 3 `mileageTrips`, 4 `accountBalances`, 5 `funds`, 6 `incomePlans`, 7 `expensePlans`, 8 `fundSchedules`, 9 fund plan modes. Only grows
     // by adding keys, so a reader written against an older version still finds
     // everything it knew about.
-    formatVersion: 9,
+    formatVersion: 10,
     counts: {
       accounts: acct.length,
       categories: cats.length,

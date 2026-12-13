@@ -90,6 +90,7 @@ export async function settlePlaidPending({
       existing?.classificationSource === "manual" &&
       (pending.categoryId !== existing.categoryId ||
         pending.fundId !== existing.fundId ||
+        pending.incomeSourceId !== existing.incomeSourceId ||
         pending.isTransfer !== existing.isTransfer)
     )
       throw new SettlementConflict(
@@ -120,6 +121,7 @@ export async function settlePlaidPending({
         dedupeHash: hash,
         categoryId: classification.categoryId,
         fundId: classification.fundId,
+        incomeSourceId: classification.incomeSourceId,
         isTransfer: classification.isTransfer,
         merchant: classification.merchant ?? survivor.merchant,
         classificationSource: classification.classificationSource,
