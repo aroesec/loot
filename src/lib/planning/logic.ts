@@ -17,6 +17,7 @@ export type ExpenseRow = {
   accountId: string | null;
   categoryId: string | null;
   merchant: string | null;
+  rawDescription?: string;
   amountCents: number;
   postedOn: string;
   isTransfer: boolean;
@@ -127,6 +128,31 @@ export function suggestExpenses({
     })
     .sort((a, b) => b.amountCents - a.amountCents);
 }
+// A bank can shorten its merchant label while keeping the full biller in
+// the statement. Resolve only a unique, corroborated alias in this forecast.
+export function resolveBillMerchants(rows: ExpenseRow[], active: ExpensePlan[]) {
+  const exact = new Set(active.map(expenseKey));
+  const words = (text: string) =>
+    merchantKey(text.replace(/[^\p{L}\p{N}]+/gu, " "));
+  return rows.map((row) => {
+    if (!row.rawDescription || !row.merchant || exact.has(expenseKey(row)))
+      return row;
+    const label = words(row.merchant);
+    const statement = ` ${words(row.rawDescription)} `;
+    if (label.length < 4) return row;
+    const matches = active.filter((plan) => {
+      const biller = words(plan.merchant);
+      return plan.accountId === row.accountId &&
+        plan.categoryId === row.categoryId &&
+        plan.amountCents === -row.amountCents &&
+        biller.startsWith(`${label} `) &&
+        statement.includes(` ${biller} `);
+    });
+    const [match] = matches;
+    return match && matches.length === 1 ? { ...row, merchant: match.merchant } : row;
+  });
+}
+
 export function projectExpenses({
   month,
   plans,
@@ -136,18 +162,16 @@ export function projectExpenses({
   plans: ExpensePlan[];
   rows: ExpenseRow[];
 }) {
-  return latestExpensePlans({ month, plans })
-    .filter((plan) => plan.enabled)
+  const active = latestExpensePlans({ month, plans }).filter((plan) => plan.enabled);
+  const recorded = resolveBillMerchants(
+    [...new Map(rows.map((row) => [row.id, row])).values()].filter(
+      (row) => row.amountCents < 0 && !row.isTransfer && row.postedOn.slice(0, 7) === month,
+    ),
+    active,
+  );
+  return active
     .map((plan) => {
-      const payments = [
-        ...new Map(rows.map((row) => [row.id, row])).values(),
-      ].filter(
-        (row) =>
-          row.amountCents < 0 &&
-          !row.isTransfer &&
-          row.postedOn.slice(0, 7) === month &&
-          expenseKey(row) === expenseKey(plan),
-      );
+      const payments = recorded.filter((row) => expenseKey(row) === expenseKey(plan));
       return {
         ...plan,
         key: expenseKey(plan),

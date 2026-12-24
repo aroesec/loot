@@ -94,6 +94,24 @@ describe("expense approval and budget forecasts", () => {
         ?.remainingCents,
     ).toBe(9500);
   });
+  it("counts a shortened merchant once when the statement confirms the full biller", () => {
+    const payment = { ...second, postedOn: "2026-10-15", merchant: "Example",
+      rawDescription: "ACH EXAMPLE PHONE 10/14" };
+    const project = (plans: typeof plan[]) =>
+      projectExpenses({ month: "2026-10", plans, rows: [payment] });
+    expect(project([plan])[0]).toMatchObject({ recordedCents: 9500, remainingCents: 0 });
+    const exact = { ...plan, merchant: "Example" };
+    expect(project([plan, exact]).map((bill) => bill.remainingCents)).toEqual([9500, 0]);
+  });
+  it("keeps estimates when a shortened label lacks unique supporting evidence", () => {
+    const payment = { ...second, postedOn: "2026-10-15", merchant: "Example",
+      rawDescription: "Example Phone Plus" };
+    const plans = [plan, { ...plan, merchant: "Example Phone Plus" }];
+    const bills = projectExpenses({ month: "2026-10", plans, rows: [payment] });
+    expect(bills.map((bill) => bill.remainingCents)).toEqual([9500, 9500]);
+    const unrelated = { ...payment, rawDescription: "Example Phonebook" };
+    expect(projectExpenses({ month: "2026-10", plans: [plan], rows: [unrelated] })[0]?.remainingCents).toBe(9500);
+  });
   it("preserves month-effective approvals and dismissals", () => {
     const paused = { ...plan, effectiveMonth: "2026-11", enabled: false };
     expect(

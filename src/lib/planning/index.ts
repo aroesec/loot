@@ -23,6 +23,7 @@ import {
   latestExpensePlans,
   suggestExpenses,
   projectExpenses,
+  resolveBillMerchants,
   categoryForecast,
   type ExpensePlan,
 } from "./logic";
@@ -65,6 +66,7 @@ export async function expensePlanning(month: string) {
         accountId: transactions.accountId,
         categoryId: transactions.categoryId,
         merchant: transactions.merchant,
+        rawDescription: transactions.rawDescription,
         amountCents: transactions.amountCents,
         postedOn: transactions.postedOn,
         isTransfer: transactions.isTransfer,
@@ -93,7 +95,10 @@ export async function expensePlanning(month: string) {
       "Account unavailable",
   });
   return {
-    suggestions: suggestExpenses({ month, rows })
+    suggestions: suggestExpenses({
+      month,
+      rows: resolveBillMerchants(rows, latest.filter((plan) => plan.enabled)),
+    })
       .filter((row) => !known.has(row.key))
       .map(withAccount),
     approved: projectExpenses({ month, plans, rows }).map(withAccount),
