@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { requireAuth } from "@/lib/auth";
 import { db } from "@/db";
-import { transactions, categories, accounts } from "@/db/schema";
+import { transactions, categories, accounts, funds, incomePlans } from "@/db/schema";
 import { and, desc, eq, ne, sql, or, ilike, gte, lte, type SQL } from "drizzle-orm";
 import { PageHeader, Card, EmptyState } from "@/components/ui";
 import { TransactionRow } from "@/components/transaction-row";
 import { priorSplitsByMerchant, suggestionFor } from "@/lib/split-history";
 import { REVIEW_THRESHOLD } from "@/lib/classify";
 import { reclassifyPendingAction, reapplyRulesAction } from "../actions";
+import { activeIncomePlans } from "@/lib/income/logic";
 import { formatCents } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
@@ -54,10 +55,14 @@ export default async function TransactionsPage({
 
   const where = filters.length > 0 ? and(...filters) : undefined;
 
-  const [rows, countRows, categoryOptions] = await Promise.all([
+  const [rows, countRows, categoryOptions, fundOptions, incomeOptions] = await Promise.all([
     db
       .select({
         id: transactions.id,
+        accountId: transactions.accountId,
+        fundId: transactions.fundId,
+        incomeSourceId: transactions.incomeSourceId,
+        status: transactions.status,
         postedOn: transactions.postedOn,
         amountCents: transactions.amountCents,
         rawDescription: transactions.rawDescription,
@@ -98,6 +103,8 @@ export default async function TransactionsPage({
       })
       .from(categories)
       .orderBy(categories.sortOrder),
+    db.select().from(funds),
+    db.select().from(incomePlans),
   ]);
 
   // Only leaf categories are assignable — parents are groupings.
@@ -205,7 +212,7 @@ export default async function TransactionsPage({
               className="field"
             />
           </div>
-          <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-5">
+          <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-5">
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
@@ -244,6 +251,10 @@ export default async function TransactionsPage({
                 key={t.id}
                 txn={t}
                 categories={assignable}
+                assignments={[
+                  ...fundOptions.filter((f) => f.fundingAccountId === t.accountId).map((f) => ({ value: `fund:${f.id}`, name: `${f.name} · ${f.kind === "savings" ? "Savings" : "Investments"}` })),
+                  ...(t.amountCents > 0 ? activeIncomePlans({ month: t.postedOn.slice(0, 7), plans: incomeOptions }).filter((p) => p.accountId === t.accountId).map((p) => ({ value: `income:${p.sourceId}`, name: `${p.name} · Income` })) : []),
+                ]}
                 splitSuggestion={suggestionFor(priorSplits, t.merchant, t.amountCents)}
               />
             ))}

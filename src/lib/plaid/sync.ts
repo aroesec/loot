@@ -7,6 +7,7 @@ import { classifyTransactions } from "@/lib/classify";
 import { dedupeHash, normalizeDescription } from "@/lib/classify/normalize";
 import { plaidClient, plaidErrorCode, plaidErrorMessage } from "./client";
 import { decryptToken } from "./crypto";
+import { settlePlaidPending } from "./settle-pending";
 
 export type SyncReport = {
   institution: string;
@@ -294,7 +295,6 @@ export async function syncItem(
           });
           const data = res.data;
 
-          await applyRemoved(data.removed, report);
           await applyUpserts(
             [...data.added, ...data.modified],
             accountByPlaidId,
@@ -302,6 +302,8 @@ export async function syncItem(
             report,
             insertedIds,
           );
+
+          await applyRemoved(data.removed, report);
 
           hasMore = data.has_more;
           cursor = data.next_cursor;
@@ -380,8 +382,9 @@ export async function syncItem(
 /**
  * Plaid removes a transaction when the bank reverses it, and also when a
  * pending charge is superseded by its posted version. Deleting is right in both
- * cases — but never for a row the user has touched, which is deleted from the
- * ledger's point of view but not from theirs.
+ * cases for automatic rows. Linked settlements run first and carry manual
+ * categories forward. Unmatched manual removals remain for explicit review;
+ * guessing a replacement from merchant/amount could destroy a real purchase.
  */
 async function applyRemoved(
   removed: RemovedTransaction[],
@@ -413,6 +416,21 @@ async function applyUpserts(
     const accountId = accountByPlaidId.get(t.account_id);
     // An account the user chose not to link. Plaid still returns it.
     if (!accountId) continue;
+
+    // Settle before removal or statement coverage: the bank link replaces the
+    // pending identity and preserves any category the user already corrected.
+    const settlement = await settlePlaidPending({
+      accountId,
+      posted: t,
+      apply: true,
+      existingOnly: isCovered(t.date, covered.get(accountId) ?? []),
+    });
+    if (settlement.kind === "settled") {
+      report.updated++;
+      if (settlement.removedDuplicate) report.removed++;
+      if (settlement.needsClassification) insertedIds.push(settlement.id);
+      continue;
+    }
 
     if (isCovered(t.date, covered.get(accountId) ?? [])) {
       report.alreadyCovered += 1;
