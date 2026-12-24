@@ -20,8 +20,25 @@ export function IncomeOverview({
         <Stat
           label="Income received"
           value={formatCents(income.receivedIncomeCents)}
-          detail="Money that has landed this month. Cleared deposits only; transfers excluded."
+          detail="Cleared deposits this month, excluding transfers."
         />
+        <Stat
+          label="Still expected"
+          value={income.projectedIncomeCents === null ? "—" : formatCents(income.remainingCents)}
+          detail={income.projectedIncomeCents === null
+            ? "Review overlapping income sources below."
+            : "Planned payments that haven’t cleared yet."}
+        />
+        <Stat
+          label="Total projected income"
+          value={income.projectedIncomeCents === null ? "—" : formatCents(income.projectedIncomeCents)}
+          tone={income.projectedIncomeCents === null ? "warning" : "positive"}
+          detail={income.projectedIncomeCents === null
+            ? "Unavailable until deposit matches are resolved."
+            : "Income received plus payments still expected."}
+        />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
         <Stat
           label="Saved this month"
           value={formatCents(totals.savingsCents)}
@@ -42,15 +59,6 @@ export function IncomeOverview({
           >
             Manage income
           </Link>
-        </div>
-        <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="text-sm">Planned income</span>
-          <strong className="figure text-2xl">
-            {formatCents(income.plannedIncomeCents)}
-          </strong>
-          <span className="text-xs text-[var(--color-ink-muted)]">
-            Full month · configured income sources
-          </span>
         </div>
         <ul className="mt-4 grid gap-4 sm:grid-cols-2">
           {income.sources.map((source) => (
