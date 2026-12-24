@@ -9,16 +9,22 @@ export function ExpenseOverview({
   currentMonth,
   plan,
   funds,
+  projectedIncomeCents,
 }: {
   month: string;
   currentMonth: string;
   plan: Awaited<ReturnType<typeof budgetPlanning>>;
   funds: Awaited<ReturnType<typeof fundSummary>>;
+  projectedIncomeCents: number | null;
 }) {
   const contributions = funds.byFund.reduce(
     (sum, fund) => sum + fund.contributedCents,
     0,
   );
+  const moneyOutCents = plan.spentCents + contributions;
+  const leftoverCents = projectedIncomeCents === null
+    ? null
+    : projectedIncomeCents - moneyOutCents - plan.remainingBillsCents;
   const watch = plan.lines
     .filter(
       (line) =>
@@ -35,7 +41,7 @@ export function ExpenseOverview({
   return (
     <section aria-label="Monthly spending" className="space-y-4">
       {month >= currentMonth && (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-3">
           <Stat
             label="Expenses to date"
             value={formatCents(plan.spentCents)}
@@ -43,13 +49,23 @@ export function ExpenseOverview({
           />
           <Stat
             label="Total money out"
-            value={formatCents(plan.spentCents + contributions)}
+            value={formatCents(moneyOutCents)}
             detail={
               <>
                 {formatCents(plan.spentCents)} expenses +{" "}
                 {formatCents(contributions)} savings &amp; investment transfers.
                 Includes pending activity; not your checking balance.
               </>
+            }
+          />
+          <Stat
+            label="Projected leftover"
+            value={leftoverCents === null ? "—" : formatCents(leftoverCents)}
+            tone={leftoverCents === null ? "warning" : leftoverCents < 0 ? "negative" : "positive"}
+            detail={
+              leftoverCents === null
+                ? "Review overlapping income sources to see your projection."
+                : <>Projected income minus total money out and {formatCents(plan.remainingBillsCents)} in upcoming bills.</>
             }
           />
         </div>
